@@ -10,10 +10,36 @@ services:
       - user_data:/var/lib/postgresql/data
     ports:
       - "5433:5432"
+    
+  auth_db:
+    image: postgres:latest
+    container_name: auth_db
+    environment: 
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: auth_db
+    volumes: 
+      - auth_data:/var/lib/postgresql/data
+    ports:
+      - "5434:5432"
+
+  order_db:
+    image: postgres:latest
+    container_name: order_db
+    environment: 
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: order_db
+    volumes: 
+      - order_data:/var/lib/postgresql/data
+    ports:
+      - "5435:5432"
 
   user_service:
     image: ksushatarasova/user_service:latest
     container_name: user_service
+    env_file:
+      - .env
     ports:
       - "8081:8081"
     environment:
@@ -21,34 +47,33 @@ services:
     depends_on:
       - user_db
 
-  sonarqube:
-    image: sonarqube:9.9-community
-    container_name: sonarqube
+  authentication_service:
+    image: ksushatarasova/authentication_service:latest
+    container_name: authentication_service
+    env_file:
+      - .env
+    ports:
+      - "8082:8082"
     depends_on:
-      - sonar_db
+      - auth_db
+
+  order_service:
+    image: ksushatarasova/order_service:latest
+    container_name: order_service
+    env_file:
+      - .env
     ports:
-      - "9000:9000"
-    environment:
-      - SONAR_JDBC_URL=jdbc:postgresql://sonar_db:5432/sonarqube
-      - SONAR_JDBC_USERNAME=user
-      - SONAR_JDBC_PASSWORD=password
-      - SONAR_ES_BOOTSTRAP_CHECKS_DISABLE=true
-    volumes:
-      - sonarqube_data:/opt/sonarqube/data
-      - sonarqube_logs:/opt/sonarqube/logs
-      - sonarqube_extensions:/opt/sonarqube/extensions
-      
-  sonar_db:
-    image: postgres:latest
-    container_name: sonar_db
-    environment:
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: sonarqube
-    volumes:
-      - sonar_data:/var/lib/postgresql/data
+      - "8083:8083"
+    depends_on:
+      - order_db
+
+  api_gateway:
+    image: ksushatarasova/api_gateway:latest
+    container_name: api_gateway
+    env_file:
+      - .env
     ports:
-      - "5434:5432"
+      - "8080:8080"
 
   redis:
     image: redis/redis-stack:latest
@@ -59,9 +84,7 @@ services:
       - redis_data:/data
   
 volumes:
-  sonarqube_data:
-  sonarqube_logs:
-  sonarqube_extensions:
-  sonar_data:
   user_data:
   redis_data:
+  auth_data:
+  order_data:
